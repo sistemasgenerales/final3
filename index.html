@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Asistencia QR - Rey Lima</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+/* =========================================
+   DISEÑO LIGERO Y ORIGINAL (RÁPIDO)
+   ========================================= */
+*{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+body{
+  margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:#f4f6f9; color: #111827;
+}
+
+/* TOPBAR ALINEADO A LA IZQUIERDA */
+.topbar {
+  background: white; padding: 15px 20px; display: flex; align-items: center; justify-content: flex-start;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 50; gap: 15px;
+}
+.menuBtn { background: none; border: none; font-size: 26px; color: #111827; cursor: pointer; padding: 0; font-weight: bold;}
+.topbar-titles { display: flex; flex-direction: column; align-items: flex-start; }
+.topbar-title { font-size: 18px; font-weight: 800; margin: 0; line-height: 1.1; }
+.topbar-sub { font-size: 13px; color: #6b7280; font-weight: 600; margin-top: 2px;}
+
+/* SIDEBAR MÓVIL LIGERO */
+#sidebarBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+#sidebarBackdrop.open { opacity: 1; pointer-events: all; }
+#sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 260px; background: white; z-index: 100; transform: translateX(-100%); transition: transform 0.2s; display: flex; flex-direction: column; padding: 30px 20px; box-shadow: 5px 0 15px rgba(0,0,0,0.15); }
+#sidebar.open { transform: translateX(0); }
+.sideHeader { font-size: 24px; font-weight: 900; margin-bottom: 30px; text-align: center; color: #111827; letter-spacing: 1px;}
+.sideItem { background: none; border: none; color: #4b5563; text-align: left; padding: 15px; font-size: 17px; font-weight: 700; border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: 0.2s;}
+.sideItem.active { background: #eff6ff; color: #2563eb; }
+
+/* CONTENEDORES Y TARJETAS CENTRADAS */
+.wrapper{ max-width:520px; margin:auto; padding:20px; }
+.card{ background:white; border-radius:20px; padding:25px; box-shadow:0 10px 30px rgba(0,0,0,.06); margin-bottom:20px; }
+.text-center { text-align: center; }
+
+/* LOGIN */
+.sucursal-title { font-size: 28px; font-weight: 900; margin: 0 0 5px 0; text-transform: uppercase; letter-spacing: 1px; color:#111827;}
+.login-subtitle { font-size: 16px; color: #6b7280; margin: 0 0 25px 0; font-weight: 600; }
+#pin { text-align: center; letter-spacing: 4px; font-size: 24px; font-weight: bold;}
+
+/* FORMULARIOS GLOBALES */
+.view-title { text-align: center; margin: 0 0 20px; font-weight: 800; font-size: 22px; color: #111827;}
+input, select, button { width:100%; padding:15px; border-radius:14px; border:1px solid #d1d5db; margin-bottom:12px; font-size:16px; background: white; outline:none; font-weight: 500;}
+input:focus, select:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1);}
+button { background:#111827; color:white; border:none; cursor:pointer; font-weight: 700; font-size: 17px; transition: .2s; }
+button:active { transform: scale(0.98); background:#1f2937; }
+
+/* CÁMARA Y ESTADOS (ARRIBA DEL BOTÓN) */
+.status-area { min-height: 60px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.status-msg { width: 100%; text-align: center; font-weight: 700; padding: 14px; border-radius: 12px; font-size: 15px; line-height: 1.4; animation: popIn 0.3s ease; }
+@keyframes popIn { 0% { opacity:0; transform:scale(0.95); } 100% { opacity:1; transform:scale(1); } }
+.status-msg.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.status-msg.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.status-msg.loading { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+
+#qr-reader{ margin-top:15px; margin-bottom:20px; border-radius:16px; overflow:hidden; display:none; border: 2px solid #e5e7eb; }
+.divider { text-align:center; font-size:13px; color:#9ca3af; font-weight:800; margin: 20px 0 15px; letter-spacing: 1px; }
+
+/* =========================================
+   NUEVO PANEL: DISEÑO TARJETAS (VERTICAL)
+   ========================================= */
+.panelLegend{ font-size:12px; color:#4b5563; margin-bottom:15px; background:white; padding:12px; border-radius:12px; text-align:center; box-shadow: 0 4px 10px rgba(0,0,0,0.03); border: 1px solid #f3f4f6;}
+.panel-card { background: white; border-radius: 18px; padding: 18px; margin-bottom: 15px; box-shadow: 0 6px 20px rgba(0,0,0,0.04); border: 1px solid #e5e7eb; }
+.pc-header { border-bottom: 2px solid #f3f4f6; padding-bottom: 12px; margin-bottom: 12px; text-align: center; }
+.pc-name { font-weight: 900; font-size: 17px; color: #111827; line-height: 1.2; }
+.pc-sub { font-size: 13px; color: #6b7280; font-weight: 700; margin-top: 6px; }
+.pc-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed #f3f4f6; }
+.pc-row:last-child { border-bottom: none; padding-bottom: 0; }
+.pc-label { font-weight: 700; color: #6b7280; font-size: 14px; }
+.pc-val { font-weight: 800; font-size: 15px; color: #111827; display: flex; align-items: center; gap: 8px; }
+
+.st-A{ color: #166534; } .st-T{ color: #d97706; } .st-F{ color: #991b1b; }
+.tdSelect{ padding:8px 10px; font-size:14px; margin:0; border:1px solid #d1d5db; background:#f9fafb; color:#111827; font-weight: 700; border-radius: 8px; outline: none;}
+.tdBtn{ width:40px; height:40px; padding:0; background:#f3f4f6; border: 1px solid #e5e7eb; border-radius:10px; font-size:16px; display:inline-flex; align-items:center; justify-content:center; color: #111;}
+
+/* MODAL LIGERO */
+.modalMask { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modalMask.show { display: flex; }
+.modalBox { background: white; width: 100%; max-width: 380px; border-radius: 20px; padding: 25px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);}
+.modalBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px;}
+.btnDanger { background: #fee2e2; color: #991b1b; }
+</style>
+</head>
+
+<body>
+
+<div class="wrapper" id="loginWrap">
+  <div class="card text-center" style="margin-top: 5vh;">
+    <div class="sucursal-title">REY LIMA</div>
+    <div class="login-subtitle">Acceso Sistema Unificado</div>
+    <input type="password" id="pin" placeholder="Ingresa tu PIN" inputmode="numeric">
+    <button onclick="iniciarSesion()">Ingresar</button>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+  
+  <header class="topbar">
+    <button class="menuBtn" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-titles">
+      <div class="topbar-title" id="topbarTitle">Registro QR</div>
+      <div class="topbar-sub">REY LIMA</div>
+    </div>
+  </header>
+
+  <div id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+  <nav id="sidebar">
+    <div class="sideHeader">REY LIMA</div>
+    <button id="btnNavQR" class="sideItem active" onclick="switchView('qr')">📸 Escáner QR</button>
+    <button id="btnNavPanel" class="sideItem" onclick="switchView('panel')">📊 Panel Supervisor</button>
+    <div style="flex-grow: 1;"></div>
+    <button class="sideItem" style="color: #991b1b;" onclick="cerrarSesion()">🚪 Cerrar Sesión</button>
+  </nav>
+
+  <div class="wrapper">
+    
+    <div id="viewQR">
+      <div class="card">
+        <h2 class="view-title">Marcación de Asistencia</h2>
+
+        <select id="tipo">
+          <option value="">-- Seleccione tipo de marcación --</option>
+          <option value="Entrada">ENTRADA</option>
+          <option value="Salida">SALIDA</option>
+          <option value="Salida Refrigerio">SALIDA A REFRIGERIO</option>
+          <option value="Entrada Refrigerio">ENTRADA A REFRIGERIO</option>
+        </select>
+
+        <div id="mensajeArea" class="status-area"></div>
+
+        <button onclick="toggleCamara()" id="btnCamara">📸 Iniciar Escáner QR</button>
+        
+        <div id="qr-reader"></div>
+
+        <div class="divider">O INGRESO MANUAL</div>
+
+        <input type="text" id="dniManual" placeholder="Escribir DNI o ID..." inputmode="numeric">
+        <input type="text" id="observacion" placeholder="Observación (Opcional)">
+        <button onclick="registrarManual()" style="background: #2563eb;">Registrar Manualmente</button>
+      </div>
+      </div>
+
+    <div id="viewPanel" style="display:none;">
+      <div class="panelLegend">
+        <strong>Estados:</strong> A:Asistió, T:Tarde, F:Falta, V:Vacaciones, DL:Día Libre, DM:Descanso Médico, S:Suspensión.
+      </div>
+      
+      <div id="panelCardsContainer">
+        <div class="card text-center" style="color:#6b7280; font-weight:bold;">Presiona actualizar para cargar datos</div>
+      </div>
+      
+      <button style="background: white; color: #111827; border: 2px solid #d1d5db;" onclick="loadPanelData()">🔄 Actualizar Vista</button>
+    </div>
+
+  </div>
+</div>
+
+<div id="modalMask" class="modalMask">
+  <div class="modalBox">
+    <h2 id="modalTitle" style="text-align:center; margin-top:0; color:#111827; font-weight:800;">Editar</h2>
+    <input id="modalInput" type="text" autocomplete="off" style="text-align:center; font-weight:900; font-size:28px; border:2px solid #d1d5db;">
+    <textarea id="modalArea" style="display:none; width:100%; min-height:120px; padding:15px; border-radius:14px; border:2px solid #d1d5db; outline:none; font-size:16px; font-family:inherit;"></textarea>
+    <div class="modalBtns">
+      <button class="btnDanger" onclick="closeModal()">Cancelar</button>
+      <button onclick="guardarModal()" style="background:#2563eb;">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 🔥 API URL
+const API = "https://script.google.com/macros/s/AKfycbzsPe3_hMsvdNgjX3YsLA18Nyg-x45FJALcu5R_gjsos10kej0R9S3HqBpC4dUhKTw/exec";
+
+let sessionToken = null;
+let currentView = 'qr';
+
+// LÓGICA DE NAVEGACIÓN SPA
+function iniciarSesion() {
+  const pin = document.getElementById('pin').value.trim();
+  if (!pin) return alert("Ingrese el PIN de acceso");
+  
+  const btn = document.querySelector('#loginWrap button');
+  btn.innerText = "Verificando..."; btn.disabled = true;
+
+  fetch(API, { method: "POST", body: JSON.stringify({ action: 'login_panel', pin: pin }) })
+  .then(res => res.json()).then(data => {
+    btn.innerText = "Ingresar"; btn.disabled = false;
+    if (data.ok) {
+      sessionToken = data.token;
+      document.getElementById('loginWrap').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      document.getElementById('pin').value = '';
+    } else { alert("PIN Incorrecto"); }
+  }).catch(() => { btn.innerText = "Ingresar"; btn.disabled = false; alert("Revisa tu conexión a internet"); });
+}
+
+function cerrarSesion() {
+  if (confirm("¿Seguro que deseas salir del sistema?")) {
+    sessionToken = null;
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('loginWrap').style.display = 'block';
+    toggleSidebar(false); detenerQR();
+  }
+}
+
+function toggleSidebar(forceClose = false) {
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  if (sidebar.classList.contains('open') || forceClose) {
+    sidebar.classList.remove('open'); backdrop.classList.remove('open');
+  } else {
+    sidebar.classList.add('open'); backdrop.classList.add('open');
+  }
+}
+
+function switchView(viewName) {
+  currentView = viewName;
+  document.getElementById('viewQR').style.display = 'none';
+  document.getElementById('viewPanel').style.display = 'none';
+  document.getElementById('btnNavQR').classList.remove('active');
+  document.getElementById('btnNavPanel').classList.remove('active');
+
+  if (viewName === 'qr') {
+    document.getElementById('viewQR').style.display = 'block';
+    document.getElementById('btnNavQR').classList.add('active');
+    document.getElementById('topbarTitle').innerText = "Registro QR";
+  } else {
+    document.getElementById('viewPanel').style.display = 'block';
+    document.getElementById('btnNavPanel').classList.add('active');
+    document.getElementById('topbarTitle').innerText = "Panel Supervisor";
+    detenerQR(); loadPanelData(); // 4. Carga datos instantáneamente al abrir la pestaña
+  }
+  toggleSidebar(true);
+}
+
+// ==========================================
+// 2. SISTEMA DE AUDIOS SINTÉTICOS (ALTOS Y CLAROS)
+// ==========================================
+function playAudio(tipo) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (tipo === 'exito') {
+      // Sonido de Campana Alegre (Fuerte y nítido)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(987.77, t); // Nota Si5
+      osc.frequency.setValueAtTime(1318.51, t + 0.1); // Nota Mi6
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(1, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    } else if (tipo === 'error') {
+      // Sonido de Alarma de Error / Repetido (Buzzer grave y repetitivo)
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(150, t);
+      osc.frequency.setValueAtTime(120, t + 0.2);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.5, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    } else if (tipo === 'click') {
+      // Mini sonido al detectar la cámara antes de procesar
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2000, t);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+      osc.start(t);
+      osc.stop(t + 0.05);
+    }
+  } catch (e) { console.log("Audio no soportado"); }
+}
+
+function mostrarMensaje(texto, estilo) {
+  const area = document.getElementById("mensajeArea");
+  area.innerHTML = `<div class="status-msg ${estilo}">${texto}</div>`;
+  if (estilo !== 'loading') {
+    // El mensaje desaparece a los 4 segundos si no es de carga
+    setTimeout(() => { if(area.innerText.includes(texto.replace(/<[^>]*>?/gm, ''))) area.innerHTML = ""; }, 4000);
+  }
+}
+
+// ==========================================
+// CÁMARA Y REGISTRO (MÁXIMA VELOCIDAD)
+// ==========================================
+let qr;
+let camaraActiva = false;
+let ultimoQR = "";
+let ultimoTiempo = 0;
+
+function toggleCamara(){
+  camaraActiva ? detenerQR() : iniciarQR();
+}
+
+function iniciarQR(){
+  qr = new Html5Qrcode("qr-reader");
+  document.getElementById("qr-reader").style.display = "block";
+  const btn = document.getElementById("btnCamara");
+  btn.innerText = "🛑 Detener Cámara";
+  btn.style.background = "#991b1b"; // Rojo al prender
+  camaraActiva = true;
+
+  // 🔥 VELOCIDAD: Formato restringido SOLAMENTE a códigos QR para que no lagge el celular buscando códigos de barras.
+  qr.start(
+    { facingMode: "environment" },
+    { fps: 12, qrbox: { width: 250, height: 250 }, formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ] },
+    (decodedText) => {
+      const ahora = Date.now();
+      if(decodedText === ultimoQR && ahora - ultimoTiempo < 3000) return; // Evita doble lectura en menos de 3 seg
+      ultimoQR = decodedText;
+      ultimoTiempo = ahora;
+      
+      playAudio('click'); // Suena apenas lo lee la cámara
+      registrar(decodedText.trim(), "QR", "");
+    }
+  ).catch(err => {
+    mostrarMensaje("❌ Permiso de cámara denegado.", "error");
+    detenerQR();
+  });
+}
+
+function detenerQR(){
+  if(qr){
+    qr.stop().then(() => {
+      document.getElementById("qr-reader").style.display = "none";
+      const btn = document.getElementById("btnCamara");
+      btn.innerText = "📸 Iniciar Escáner QR";
+      btn.style.background = "#111827"; // Vuelve a negro
+      camaraActiva = false;
+    }).catch(err => console.log(err));
+  }
+}
+
+function registrarManual(){
+  const dni = document.getElementById("dniManual").value.trim();
+  const obs = document.getElementById("observacion").value.trim();
+  registrar(dni, "Manual", obs);
+}
+
+// 5. REGISTRO OPTIMIZADO
+function registrar(valor, origen, obs){
+  const tipo = document.getElementById("tipo").value;
+  if(!tipo){ playAudio('error'); mostrarMensaje("⚠️ Selecciona el tipo de marcación arriba", "error"); return; }
+  if(!valor){ playAudio('error'); mostrarMensaje("⚠️ Ingresa un DNI o escanea un QR", "error"); return; }
+
+  mostrarMensaje("Procesando registro... ⏳", "loading");
+
+  fetch(API, {
+    method: "POST",
+    body: JSON.stringify({ action: "registrar_qr", dni: valor, tipo: tipo, origen: origen, observacion: obs })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if(data.ok){
+      playAudio('exito'); // Sonido bueno y fuerte
+      mostrarMensaje(`✔ EXCELENTE<br>${data.show.nombre}`, "success");
+      document.getElementById("dniManual").value = "";
+      document.getElementById("observacion").value = "";
+    } else {
+      playAudio('error'); // Sonido de Alarma
+      mostrarMensaje(`❌ ${data.msg}`, "error");
+    }
+  })
+  .catch(error => {
+    playAudio('error');
+    mostrarMensaje("❌ Error de red. Intenta nuevamente.", "error");
+  });
+}
+
+// ==========================================
+// 4. LÓGICA DEL PANEL (DISEÑO TARJETAS VERTICAL Y TIEMPO REAL)
+// ==========================================
+let editContext = null; 
+let modalMode = null;
+
+function loadPanelData() {
+  const container = document.getElementById('panelCardsContainer');
+  container.innerHTML = '<div class="card text-center" style="font-weight:bold; color:#4b5563;">⏳ Descargando base de datos...</div>';
+
+  fetch(API, { method: "POST", body: JSON.stringify({ action: 'get_panel', token: sessionToken }) })
+  .then(res => res.json()).then(res => {
+    if (!res.ok) { container.innerHTML = `<div class="card text-center" style="color:red; font-weight:bold;">❌ ${res.msg}</div>`; return; }
+    renderPanelCards(res.rows, res.estados);
+  }).catch(() => { container.innerHTML = '<div class="card text-center" style="color:red; font-weight:bold;">❌ Error de conexión al panel</div>'; });
+}
+
+// RENDERIZADO EN TARJETAS ADAPTABLES AL CELULAR
+function renderPanelCards(rows, estados) {
+  const container = document.getElementById('panelCardsContainer');
+  container.innerHTML = '';
+  if (!rows || rows.length === 0) {
+    container.innerHTML = '<div class="card text-center" style="font-weight:bold; color:#6b7280;">No se registraron asistencias hoy en la base.</div>'; return;
+  }
+
+  rows.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'panel-card';
+    
+    // Cabecera de la Tarjeta (Nombre y Tipo)
+    let html = `
+      <div class="pc-header">
+        <div class="pc-name">${r.colab}</div>
+        <div class="pc-sub">[${r.estado}] ${r.tipo||'Sin Marcación'}</div>
+      </div>
+      <div class="pc-row">
+        <span class="pc-label">Tareo Actual:</span>
+        <span class="pc-val st-${r.tareo}">${r.tareo || 'Ninguno'}</span>
+      </div>
+      <div class="pc-row">
+        <span class="pc-label">Min. Tardanza:</span>
+        <span class="pc-val" style="color:${r.min>0?'#991b1b':'inherit'}">${r.min || '0'}</span>
+      </div>
+    `;
+    card.innerHTML = html;
+
+    // Fila: Cambiar Tareo
+    const rowT = document.createElement('div'); rowT.className = 'pc-row';
+    rowT.innerHTML = `<span class="pc-label">Editar Tareo:</span>`;
+    const sel = document.createElement('select'); sel.className = 'tdSelect';
+    estados.forEach(e => {
+      const opt = document.createElement('option'); opt.value = e; opt.textContent = e || '-';
+      if (r.newT === e) opt.selected = true; sel.appendChild(opt);
+    });
+    if (r.remG <= 0) sel.disabled = true;
+    
+    // UI Optimista (Tiempo real en el dropdown)
+    sel.onchange = () => {
+      sel.disabled = true; 
+      fetch(API, { method: "POST", body: JSON.stringify({ action: 'update_cell', token: sessionToken, fila: r.fila, colLetra: 'G', valor: sel.value })})
+      .then(res => res.json()).then(res => { if (!res.unchanged && res.remaining <= 0) sel.disabled = true; else sel.disabled = false; })
+      .catch(()=>{ alert("Error al guardar en Google"); sel.value = r.newT; sel.disabled = false; });
+    };
+    
+    const wrapSel = document.createElement('span'); wrapSel.className = 'pc-val'; wrapSel.appendChild(sel);
+    rowT.appendChild(wrapSel); card.appendChild(rowT);
+
+    // Fila: Editar Minutos
+    const rowM = document.createElement('div'); rowM.className = 'pc-row';
+    rowM.innerHTML = `<span class="pc-label">Editar Minutos:</span>`;
+    const wrapM = document.createElement('span'); wrapM.className = 'pc-val';
+    wrapM.appendChild(createEditBtn(r.newM, r.remH, 'H', r.fila, true));
+    rowM.appendChild(wrapM); card.appendChild(rowM);
+
+    // Fila: Editar Observación
+    const rowO = document.createElement('div'); rowO.className = 'pc-row';
+    rowO.innerHTML = `<span class="pc-label">Observación:</span>`;
+    const wrapO = document.createElement('span'); wrapO.className = 'pc-val';
+    wrapO.appendChild(createEditBtn(r.obs, r.remI, 'I', r.fila, false));
+    rowO.appendChild(wrapO); card.appendChild(rowO);
+
+    container.appendChild(card);
+  });
+}
+
+function createEditBtn(val, rem, colLetra, fila, isNum) {
+  const wrap = document.createElement('div'); wrap.style.display = 'flex'; wrap.style.alignItems = 'center'; wrap.style.gap = '8px';
+  const span = document.createElement('span'); span.textContent = val || '-';
+  const btn = document.createElement('button'); btn.className = 'tdBtn'; btn.innerHTML = '✏️';
+  if (rem <= 0) btn.style.display = 'none';
+  btn.onclick = () => { editContext = { fila: fila, col: colLetra, spanElement: span, btnElement: btn }; openModal(isNum ? 'panel_min' : 'panel_obs', val); };
+  wrap.append(span, btn); return wrap;
+}
+
+const mMask = document.getElementById('modalMask'); const mInput = document.getElementById('modalInput'); const mArea = document.getElementById('modalArea');
+function openModal(mode, initialValue) {
+  modalMode = mode; mInput.style.display = 'none'; mArea.style.display = 'none';
+  if (mode === 'panel_min') { 
+    document.getElementById('modalTitle').textContent = 'Escribir Minutos'; 
+    mInput.style.display = 'block'; mInput.value = initialValue==='-'?'':initialValue; mInput.setAttribute('inputmode', 'numeric'); 
+  } else { 
+    document.getElementById('modalTitle').textContent = 'Escribir Observación'; 
+    mArea.style.display = 'block'; mArea.value = initialValue==='-'?'':initialValue; 
+  }
+  mMask.classList.add('show');
+}
+function closeModal() { mMask.classList.remove('show'); mInput.blur(); mArea.blur(); modalMode = null; }
+
+// ACTUALIZACIÓN EN TIEMPO REAL VISUAL
+function guardarModal() {
+  let val = modalMode === 'panel_min' ? mInput.value.trim() : mArea.value.trim();
+  if (editContext) {
+    const { fila, col, spanElement, btnElement } = editContext;
+    if (col === 'H' && val && isNaN(val)) { alert('Solo números'); return; }
+    
+    closeModal(); 
+    btnElement.disabled = true;
+    
+    // Actualización visual instantánea antes de que Google responda (UI Optimista)
+    const oldVal = spanElement.textContent;
+    spanElement.textContent = val || '-'; 
+    
+    fetch(API, { method: "POST", body: JSON.stringify({ action: 'update_cell', token: sessionToken, fila: fila, colLetra: col, valor: val })})
+    .then(res => res.json()).then(res => {
+      if (res.ok) { if (!res.unchanged && res.remaining <= 0) btnElement.style.display = 'none'; btnElement.disabled = false; } 
+      else { alert(res.msg); spanElement.textContent = oldVal; btnElement.disabled = false; }
+    }).catch(()=>{ alert("Error de red."); spanElement.textContent = oldVal; btnElement.disabled = false; });
+  }
+}
+</script>
+</body>
+</html>
